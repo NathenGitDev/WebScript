@@ -9,7 +9,7 @@ fn number(v:&Value)->Result<f64,EngineError> {
 pub(super) fn apply(a:Value,op:Kind,b:Value)->Result<Value,EngineError> {
     use Kind::*;
     Ok(match op {
-        Plus=>match(a,b){(Value::String(x),y)=>Value::String(x+y.to_string().as_str()),(x,Value::String(y))=>Value::String(x.to_string()+&y),(x,y)=>Value::Number(number(&x)?+number(&y)?)},
+        Plus=>match(a,b){(Value::String(x),y)=>Value::String(x+&y.to_string()),(x,Value::String(y))=>Value::String(x.to_string()+&y),(x,y)=>Value::Number(number(&x)?+number(&y)?)},
         Minus=>Value::Number(number(&a)?-number(&b)?), Star=>Value::Number(number(&a)?*number(&b)?),
         Slash=>Value::Number(number(&a)?/number(&b)?), Percent=>Value::Number(number(&a)?%number(&b)?),
         EqualEqual=>Value::Boolean(a==b), BangEqual=>Value::Boolean(a!=b),

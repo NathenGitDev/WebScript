@@ -29,4 +29,10 @@ mod tests{
     #[test] fn variables(){assert_eq!(run("let base = 6; base * 7").unwrap(),Value::Number(42.0));}
     #[test] fn strings(){assert_eq!(run("'web' + 'script'").unwrap(),Value::String("webscript".into()));}
     #[test] fn comparisons(){assert_eq!(run("4 >= 3").unwrap(),Value::Boolean(true));}
+    #[test] fn line_and_block_comments(){assert_eq!(run("// header\nlet n = 4; /* middle */ n * 2").unwrap(),Value::Number(8.0));}
+    #[test] fn exponent_numbers(){assert_eq!(run("2e3 + 5").unwrap(),Value::Number(2005.0));}
+    #[test] fn mutable_assignment(){assert_eq!(run("let count = 1; count = count + 1; count").unwrap(),Value::Number(2.0));}
+    #[test] fn const_assignment_is_rejected(){assert!(run("const count = 1; count = 2").unwrap_err().to_string().contains("constant"));}
+    #[test] fn duplicate_declaration_is_rejected(){assert!(run("let x = 1; let x = 2").is_err());}
+    #[test] fn unicode_identifiers(){assert_eq!(run("let café = 3; café + 1").unwrap(),Value::Number(4.0));}
 }

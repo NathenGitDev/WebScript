@@ -1,0 +1,13 @@
+[package]
+name = "webscript"
+version = "0.1.0"
+edition = "2021"
+description = "An independently implemented JavaScript interpreter written in Rust"
+license = "BSD-3-Clause"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "webscript"
+path = "src/main.rs"

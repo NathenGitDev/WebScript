@@ -16,7 +16,7 @@ This is an early interpreter foundation, not a standards-compliant JavaScript im
 ## Build and run
 
     cargo test
-    cargo run -- examples/hello.js
+    cargo run -- examples/first.js
 
 Or pipe source into the interpreter:
 

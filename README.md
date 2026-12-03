@@ -1,34 +1,38 @@
 # WebScript
 
-WebScript is an independently implemented JavaScript interpreter written in Rust. It does not embed an existing JavaScript engine or depend on an external runtime.
+WebScript is an independently implemented JavaScript interpreter and runtime foundation written in Rust. It does not embed V8, QuickJS, Boa, or another JavaScript engine.
 
-## Current implementation
+## Source architecture
 
-- Hand-written tokenizer with line and column diagnostics
-- Expression parser with operator precedence
-- Number, string, boolean, and null values
-- Variable declarations using let and const syntax
-- Arithmetic and comparison operators
-- A command-line runner and initial unit tests
+- `src/lexer/`: token definitions and source scanner, split across modules.
+- `src/interpreter/`: parser/execution loop, evaluator operations, and variable environment.
+- `src/gc/`: traceable heap objects and a mark-and-sweep garbage collector.
+- `src/error.rs`: shared engine diagnostics.
+- `src/lib.rs`: public API and runtime values.
+- `src/main.rs`: command-line runner.
 
-This is an early interpreter foundation, not a standards-compliant JavaScript implementation yet.
+## Current language support
 
-## Build and run
+The current milestone supports numeric, string, boolean, and null literals; Unicode alphabetic identifiers; line and block comments; decimal and exponent-form numbers; `let` and `const` declarations; reassignment of `let` bindings; constant reassignment and duplicate-declaration errors; arithmetic, comparisons, unary operators, and expression precedence.
+
+This remains an early interpreter, not a standards-compliant JavaScript implementation. The garbage collector is a separate mark-and-sweep heap subsystem ready for object, array, and closure values; those values are not yet integrated into the interpreter.
+
+## Build and test
 
     cargo test
     cargo run -- examples/first.js
 
-Or pipe source into the interpreter:
+Or:
 
     echo 'let answer = 6 * 7; answer' | cargo run
 
-## Roadmap
+## Development roadmap
 
-1. Correct assignment semantics, lexical scopes, and statement parsing
-2. Blocks, conditionals, loops, and functions/closures
-3. Objects, arrays, properties, and prototypes
-4. JavaScript coercion, exceptions, and built-in objects
-5. Modules and conformance testing
-6. Browser host APIs and integration
+1. A real statement/expression AST and lexical scope chains.
+2. Blocks, conditionals, loops, functions, and closures.
+3. Object/array values integrated with the tracing heap.
+4. Prototypes, property access, and JavaScript coercion.
+5. Exceptions, modules, and language conformance tests.
+6. Browser host APIs and integration.
 
-The engine is being developed as its own implementation, one tested language feature at a time.
+Every subsystem is separated into focused files so it can grow without becoming a monolithic source file.

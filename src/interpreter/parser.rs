@@ -2,7 +2,7 @@ use crate::{error::EngineError, interpreter::{environment::Environment,evaluator
 
 pub struct Interpreter { tokens: Vec<Token>, pos: usize, environment: Environment }
 impl Interpreter {
-    pub fn new(tokens:Vec<Token>)->Self { Self{tokens,pos:0,environment:Environment::default()} }
+    pub(crate) fn new(tokens:Vec<Token>)->Self { Self{tokens,pos:0,environment:Environment::default()} }
     pub fn from_source(source:&str)->Result<Self,EngineError>{Ok(Self::new(Lexer::new(source).scan()?))}
     pub fn execute(mut self)->Result<Value,EngineError>{
         let mut last=Value::Null;

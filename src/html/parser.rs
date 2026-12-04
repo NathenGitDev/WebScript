@@ -2,7 +2,9 @@ use crate::dom::{Document, Node};
 use super::tokenizer::{HtmlToken, HtmlTokenizer};
 use crate::error::EngineError;
 
-/// Build a DOM tree from HTML source using a stack-based tree builder.
+/// Build a DOM tree from HTML source using the current stack-based tree builder.
+/// The tokenizer is standards-oriented; the full WHATWG insertion-mode algorithm
+/// is being implemented incrementally.
 pub struct HtmlParser;
 
 impl HtmlParser {
@@ -18,10 +20,12 @@ impl HtmlParser {
                     if !text.is_empty() { current_children(&mut stack, &mut document).push(Node::text(text)); }
                 }
                 HtmlToken::Comment(text) => current_children(&mut stack, &mut document).push(Node::comment(text)),
-                HtmlToken::StartTag { name, attributes, self_closing } => {
+                HtmlToken::StartTag { name, attributes, self_closing: _ } => {
                     apply_implied_end_tags(&mut stack, &name, &mut document);
                     let node = Node::element(name.clone(), attributes);
-                    if self_closing || is_void_element(&name) {
+                    // In the HTML namespace, a trailing solidus does not close
+                    // non-void elements. Foreign-content handling is added later.
+                    if is_void_element(&name) {
                         current_children(&mut stack, &mut document).push(node);
                     } else { stack.push(node); }
                 }
@@ -33,7 +37,6 @@ impl HtmlParser {
                         }
                     }
                 }
-                HtmlToken::Doctype(_) => {}
             }
         }
         while let Some(node) = stack.pop() { current_children(&mut stack, &mut document).push(node); }
@@ -64,5 +67,6 @@ fn apply_implied_end_tags(stack: &mut Vec<Node>, incoming: &str, document: &mut 
 }
 
 fn is_void_element(name: &str) -> bool {
-    matches!(name, "area" | "base" | "br" | "col" | "embed" | "hr" | "img" | "input" | "link" | "meta" | "param" | "source" | "track" | "wbr")
+    matches!(name, "area" | "base" | "basefont" | "bgsound" | "br" | "col" | "embed" | "hr" |
+        "img" | "input" | "keygen" | "link" | "meta" | "param" | "source" | "track" | "wbr")
 }

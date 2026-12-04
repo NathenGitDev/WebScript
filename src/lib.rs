@@ -1,6 +1,8 @@
-//! WebScript: an independently implemented JavaScript engine foundation in Rust.
+//! WebScript: an independently implemented JavaScript engine and browser-engine foundation in Rust.
+pub mod dom;
 pub mod error;
 pub mod gc;
+pub mod html;
 pub mod interpreter;
 pub mod lexer;
 
@@ -21,8 +23,12 @@ impl fmt::Display for Value {
         }
     }
 }
-/// Tokenize, parse into an AST, and execute a source program.
+
+/// Tokenize, parse into an AST, and execute a JavaScript source program.
 pub fn run(source: &str) -> Result<Value, EngineError> { Interpreter::from_source(source)?.execute() }
+
+/// Parse HTML into WebScript's native DOM representation.
+pub fn parse_html(source: &str) -> Result<dom::Document, EngineError> { html::parse(source) }
 
 #[cfg(test)]
 mod tests {
@@ -48,4 +54,35 @@ mod tests {
     #[test] fn continue_skips_to_next_iteration() { assert_eq!(run("let x = 0; let sum = 0; while (x < 5) { x = x + 1; if (x == 3) continue; sum = sum + x; } sum").unwrap(), Value::Number(12.0)); }
     #[test] fn break_outside_loop_is_rejected() { assert!(run("break;").unwrap_err().to_string().contains("outside a loop")); }
     #[test] fn continue_outside_loop_is_rejected() { assert!(run("continue;").unwrap_err().to_string().contains("outside a loop")); }
+
+    #[test]
+    fn html_parser_builds_document_and_elements() {
+        let document = parse_html("<!doctype html><html><body><h1 id='title'>Hello &amp; world</h1></body></html>").unwrap();
+        assert_eq!(document.doctype.as_deref(), Some("html"));
+        assert_eq!(document.get_element_by_id("title").unwrap().text_content(), "Hello & world");
+        assert_eq!(document.get_elements_by_tag_name("h1").len(), 1);
+    }
+
+    #[test]
+    fn html_parser_handles_attributes_void_elements_and_comments() {
+        let document = parse_html("<div class=card data-x='1'><!-- note --><img src='x.png'><p>Text</p></div>").unwrap();
+        let div = document.get_elements_by_tag_name("div")[0];
+        assert_eq!(div.attribute("class"), Some("card"));
+        assert_eq!(div.attribute("data-x"), Some("1"));
+        assert!(div.serialize().contains("<!-- note -->"));
+        assert!(div.serialize().contains("<img src=\"x.png\">"));
+    }
+
+    #[test]
+    fn html_parser_closes_common_implicitly_closed_elements() {
+        let document = parse_html("<ul><li>one<li>two</ul>").unwrap();
+        assert_eq!(document.get_elements_by_tag_name("li").len(), 2);
+        assert_eq!(document.text_content(), "onetwo");
+    }
+
+    #[test]
+    fn html_dom_serialization_escapes_text() {
+        let document = parse_html("<p>1 &lt; 2</p>").unwrap();
+        assert!(document.serialize().contains("1 &lt; 2"));
+    }
 }

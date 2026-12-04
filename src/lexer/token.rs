@@ -1,7 +1,7 @@
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Kind {
     Number(f64), String(String), Name(String),
-    Let, Const, True, False, Null,
+    Let, Const, True, False, Null, If, Else, While, Break, Continue,
     Plus, Minus, Star, Slash, Percent, Equal, EqualEqual, Bang, BangEqual,
     Less, LessEqual, Greater, GreaterEqual,
     LeftParen, RightParen, LeftBrace, RightBrace, Semicolon, Eof,

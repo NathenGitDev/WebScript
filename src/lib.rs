@@ -37,16 +37,15 @@ mod tests {
     #[test] fn const_assignment_is_rejected() { assert!(run("const count = 1; count = 2").unwrap_err().to_string().contains("constant")); }
     #[test] fn duplicate_declaration_is_rejected() { assert!(run("let x = 1; let x = 2").is_err()); }
     #[test] fn unicode_identifiers() { assert_eq!(run("let café = 3; café + 1").unwrap(), Value::Number(4.0)); }
-    #[test] fn block_scope_does_not_leak() {
-        assert_eq!(run("let value = 1; { let value = 9; value; } value").unwrap(), Value::Number(1.0));
-    }
-    #[test] fn nested_scope_can_assign_outer_binding() {
-        assert_eq!(run("let value = 1; { value = 8; } value").unwrap(), Value::Number(8.0));
-    }
-    #[test] fn nested_scope_cannot_assign_outer_const() {
-        assert!(run("const value = 1; { value = 8; }").unwrap_err().to_string().contains("constant"));
-    }
-    #[test] fn block_local_name_is_not_visible_outside() {
-        assert!(run("{ let hidden = 3; } hidden").unwrap_err().to_string().contains("not defined"));
-    }
+    #[test] fn block_scope_does_not_leak() { assert_eq!(run("let value = 1; { let value = 9; value; } value").unwrap(), Value::Number(1.0)); }
+    #[test] fn nested_scope_can_assign_outer_binding() { assert_eq!(run("let value = 1; { value = 8; } value").unwrap(), Value::Number(8.0)); }
+    #[test] fn nested_scope_cannot_assign_outer_const() { assert!(run("const value = 1; { value = 8; }").unwrap_err().to_string().contains("constant")); }
+    #[test] fn block_local_name_is_not_visible_outside() { assert!(run("{ let hidden = 3; } hidden").unwrap_err().to_string().contains("not defined")); }
+    #[test] fn if_runs_true_branch() { assert_eq!(run("let x = 0; if (true) { x = 4; } x").unwrap(), Value::Number(4.0)); }
+    #[test] fn else_runs_when_condition_is_false() { assert_eq!(run("let x = 1; if (false) x = 2; else x = 7; x").unwrap(), Value::Number(7.0)); }
+    #[test] fn while_repeats_until_condition_is_false() { assert_eq!(run("let x = 0; while (x < 5) { x = x + 1; } x").unwrap(), Value::Number(5.0)); }
+    #[test] fn break_exits_loop() { assert_eq!(run("let x = 0; while (true) { x = x + 1; if (x == 3) break; } x").unwrap(), Value::Number(3.0)); }
+    #[test] fn continue_skips_to_next_iteration() { assert_eq!(run("let x = 0; let sum = 0; while (x < 5) { x = x + 1; if (x == 3) continue; sum = sum + x; } sum").unwrap(), Value::Number(12.0)); }
+    #[test] fn break_outside_loop_is_rejected() { assert!(run("break;").unwrap_err().to_string().contains("outside a loop")); }
+    #[test] fn continue_outside_loop_is_rejected() { assert!(run("continue;").unwrap_err().to_string().contains("outside a loop")); }
 }

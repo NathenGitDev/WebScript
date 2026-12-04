@@ -12,6 +12,25 @@ impl Parser {
     fn statement(&mut self) -> Result<Stmt, EngineError> {
         if self.eat(&Kind::Let) { return self.declaration(true); }
         if self.eat(&Kind::Const) { return self.declaration(false); }
+        if self.eat(&Kind::If) {
+            let condition = self.parenthesized_condition()?;
+            let then_branch = Box::new(self.statement()?);
+            let else_branch = if self.eat(&Kind::Else) { Some(Box::new(self.statement()?)) } else { None };
+            return Ok(Stmt::If { condition, then_branch, else_branch });
+        }
+        if self.eat(&Kind::While) {
+            let condition = self.parenthesized_condition()?;
+            let body = Box::new(self.statement()?);
+            return Ok(Stmt::While { condition, body });
+        }
+        if self.eat(&Kind::Break) {
+            self.eat(&Kind::Semicolon);
+            return Ok(Stmt::Break);
+        }
+        if self.eat(&Kind::Continue) {
+            self.eat(&Kind::Semicolon);
+            return Ok(Stmt::Continue);
+        }
         if self.eat(&Kind::LeftBrace) {
             let mut body = Vec::new();
             while !self.check(&Kind::RightBrace) && !self.check(&Kind::Eof) {
@@ -22,10 +41,16 @@ impl Parser {
         }
         let expr = self.expression(0)?;
         self.eat(&Kind::Semicolon);
-        if !self.check(&Kind::Eof) && !self.check(&Kind::RightBrace) && !self.can_start_statement() {
+        if !self.check(&Kind::Eof) && !self.check(&Kind::RightBrace) && !self.check(&Kind::Else) && !self.can_start_statement() {
             return self.fail("Expected ';' between statements");
         }
         Ok(Stmt::Expression(expr))
+    }
+    fn parenthesized_condition(&mut self) -> Result<Expr, EngineError> {
+        if !self.eat(&Kind::LeftParen) { return self.fail("Expected '(' before condition"); }
+        let condition = self.expression(0)?;
+        if !self.eat(&Kind::RightParen) { return self.fail("Expected ')' after condition"); }
+        Ok(condition)
     }
     fn declaration(&mut self, mutable: bool) -> Result<Stmt, EngineError> {
         let name = match self.advance() {
@@ -35,7 +60,7 @@ impl Parser {
         if !self.eat(&Kind::Equal) { return self.fail("Expected '=' after variable name"); }
         let initializer = self.expression(0)?;
         self.eat(&Kind::Semicolon);
-        if !self.check(&Kind::Eof) && !self.check(&Kind::RightBrace) && !self.can_start_statement() {
+        if !self.check(&Kind::Eof) && !self.check(&Kind::RightBrace) && !self.check(&Kind::Else) && !self.can_start_statement() {
             return self.fail("Expected ';' after declaration");
         }
         Ok(Stmt::Declaration { name, mutable, initializer })
@@ -80,20 +105,16 @@ impl Parser {
         Ok(lhs)
     }
     fn can_start_statement(&self) -> bool {
-        matches!(self.peek(), Kind::Let|Kind::Const|Kind::LeftBrace|Kind::Name(_)|Kind::Number(_)|Kind::String(_)|Kind::True|Kind::False|Kind::Null|Kind::LeftParen|Kind::Bang|Kind::Minus|Kind::Plus)
+        matches!(self.peek(), Kind::Let|Kind::Const|Kind::If|Kind::While|Kind::Break|Kind::Continue|Kind::LeftBrace|Kind::Name(_)|Kind::Number(_)|Kind::String(_)|Kind::True|Kind::False|Kind::Null|Kind::LeftParen|Kind::Bang|Kind::Minus|Kind::Plus)
     }
-    fn check(&self, kind: &Kind) -> bool {
-        std::mem::discriminant(self.peek()) == std::mem::discriminant(kind)
-    }
+    fn check(&self, kind: &Kind) -> bool { std::mem::discriminant(self.peek()) == std::mem::discriminant(kind) }
     fn peek(&self) -> &Kind { &self.tokens[self.pos].kind }
     fn advance(&mut self) -> Kind {
         let kind = self.tokens[self.pos].kind.clone();
         if kind != Kind::Eof { self.pos += 1; }
         kind
     }
-    fn eat(&mut self, kind: &Kind) -> bool {
-        if self.check(kind) { self.advance(); true } else { false }
-    }
+    fn eat(&mut self, kind: &Kind) -> bool { if self.check(kind) { self.advance(); true } else { false } }
     fn fail<T>(&self, message: &str) -> Result<T, EngineError> {
         let token = &self.tokens[self.pos];
         Err(EngineError(format!("{message} at {}:{}", token.line, token.column)))
@@ -105,10 +126,6 @@ impl Interpreter {
     pub(crate) fn new(tokens: Vec<Token>) -> Result<Self, EngineError> {
         Ok(Self { statements: Parser::new(tokens).parse()? })
     }
-    pub fn from_source(source: &str) -> Result<Self, EngineError> {
-        Self::new(Lexer::new(source).scan()?)
-    }
-    pub fn execute(self) -> Result<Value, EngineError> {
-        super::evaluator::execute(&self.statements)
-    }
+    pub fn from_source(source: &str) -> Result<Self, EngineError> { Self::new(Lexer::new(source).scan()?) }
+    pub fn execute(self) -> Result<Value, EngineError> { super::evaluator::execute(&self.statements) }
 }

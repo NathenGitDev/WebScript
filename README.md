@@ -5,7 +5,10 @@ WebScript is an independently implemented JavaScript interpreter and runtime fou
 ## Source architecture
 
 - `src/lexer/`: token definitions and source scanner, split across modules.
-- `src/interpreter/`: parser/execution loop, evaluator operations, and variable environment.
+- `src/interpreter/ast/`: separate expression and statement syntax-tree definitions.
+- `src/interpreter/parser.rs`: converts tokens into a syntax tree.
+- `src/interpreter/evaluator.rs`: executes syntax trees independently of parsing.
+- `src/interpreter/environment.rs`: nested lexical environments with shadowing and outer-binding assignment.
 - `src/gc/`: traceable heap objects and a mark-and-sweep garbage collector.
 - `src/error.rs`: shared engine diagnostics.
 - `src/lib.rs`: public API and runtime values.
@@ -13,9 +16,9 @@ WebScript is an independently implemented JavaScript interpreter and runtime fou
 
 ## Current language support
 
-The current milestone supports numeric, string, boolean, and null literals; Unicode alphabetic identifiers; line and block comments; decimal and exponent-form numbers; `let` and `const` declarations; reassignment of `let` bindings; constant reassignment and duplicate-declaration errors; arithmetic, comparisons, unary operators, and expression precedence.
+The current milestone supports numeric, string, boolean, and null literals; Unicode alphabetic identifiers; line and block comments; decimal and exponent-form numbers; `let` and `const` declarations; reassignment; arithmetic, comparisons, unary operators, and expression precedence. Braced blocks now create lexical scopes: inner declarations can shadow outer names, and assignments can resolve mutable bindings in enclosing scopes.
 
-This remains an early interpreter, not a standards-compliant JavaScript implementation. The garbage collector is a separate mark-and-sweep heap subsystem ready for object, array, and closure values; those values are not yet integrated into the interpreter.
+This remains an early interpreter, not a standards-compliant JavaScript implementation. Parsing now produces a real AST before evaluation, but automatic semicolon insertion, control flow, functions, closures, objects, arrays, and full ECMAScript coercion are not implemented. The garbage collector remains a separate mark-and-sweep subsystem and is not yet integrated into interpreter values.
 
 ## Build and test
 
@@ -28,11 +31,11 @@ Or:
 
 ## Development roadmap
 
-1. A real statement/expression AST and lexical scope chains.
-2. Blocks, conditionals, loops, functions, and closures.
-3. Object/array values integrated with the tracing heap.
-4. Prototypes, property access, and JavaScript coercion.
-5. Exceptions, modules, and language conformance tests.
-6. Browser host APIs and integration.
+1. Add control-flow statements and proper source-location diagnostics.
+2. Implement functions, call frames, and closures.
+3. Integrate object/array values with the tracing heap.
+4. Add prototypes, property access, and JavaScript coercion.
+5. Add exceptions, modules, and language conformance tests.
+6. Add browser host APIs and integration.
 
 Every subsystem is separated into focused files so it can grow without becoming a monolithic source file.

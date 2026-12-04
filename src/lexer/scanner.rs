@@ -30,7 +30,7 @@ impl Lexer {
             }
             let kind = match c {
                 ' '|'\r'|'\t'|'\n' => continue,
-                '('=>Kind::LeftParen, ')'=>Kind::RightParen, ';'=>Kind::Semicolon,
+                '('=>Kind::LeftParen, ')'=>Kind::RightParen, '{'=>Kind::LeftBrace, '}'=>Kind::RightBrace, ';'=>Kind::Semicolon,
                 '+'=>Kind::Plus, '-'=>Kind::Minus, '*'=>Kind::Star, '/'=>Kind::Slash, '%'=>Kind::Percent,
                 '!'=>if self.take('='){Kind::BangEqual}else{Kind::Bang},
                 '='=>if self.take('='){Kind::EqualEqual}else{Kind::Equal},

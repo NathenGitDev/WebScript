@@ -2,7 +2,7 @@ use crate::Value;
 use crate::lexer::Kind;
 
 #[derive(Debug, Clone, PartialEq)]
-pub(super) enum Expr {
+pub(crate) enum Expr {
     Literal(Value),
     Variable(String),
     Assign { name: String, value: Box<Expr> },

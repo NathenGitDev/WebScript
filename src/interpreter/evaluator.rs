@@ -1,26 +1,61 @@
 use crate::{error::EngineError, lexer::Kind, Value};
 use super::{ast::{Expr, Stmt}, environment::{Environment, EnvironmentRef}};
 
+enum Flow { Value(Value), Break, Continue }
+
 pub(super) fn execute(statements: &[Stmt]) -> Result<Value, EngineError> {
     let environment = Environment::new();
     let mut last = Value::Null;
-    for statement in statements { last = execute_statement(statement, &environment)?; }
+    for statement in statements {
+        match execute_statement(statement, &environment)? {
+            Flow::Value(value) => last = value,
+            Flow::Break => return Err(EngineError("SyntaxError: 'break' outside a loop".into())),
+            Flow::Continue => return Err(EngineError("SyntaxError: 'continue' outside a loop".into())),
+        }
+    }
     Ok(last)
 }
-fn execute_statement(statement: &Stmt, environment: &EnvironmentRef) -> Result<Value, EngineError> {
+fn execute_statement(statement: &Stmt, environment: &EnvironmentRef) -> Result<Flow, EngineError> {
     match statement {
         Stmt::Declaration { name, mutable, initializer } => {
             let value = evaluate(initializer, environment)?;
             Environment::define(environment, name.clone(), value.clone(), *mutable)?;
-            Ok(value)
+            Ok(Flow::Value(value))
         }
-        Stmt::Expression(expr) => evaluate(expr, environment),
+        Stmt::Expression(expr) => Ok(Flow::Value(evaluate(expr, environment)?)),
         Stmt::Block(statements) => {
             let child = Environment::child(environment.clone());
             let mut last = Value::Null;
-            for statement in statements { last = execute_statement(statement, &child)?; }
-            Ok(last)
+            for statement in statements {
+                match execute_statement(statement, &child)? {
+                    Flow::Value(value) => last = value,
+                    signal @ (Flow::Break | Flow::Continue) => return Ok(signal),
+                }
+            }
+            Ok(Flow::Value(last))
         }
+        Stmt::If { condition, then_branch, else_branch } => {
+            if truthy(&evaluate(condition, environment)?) {
+                execute_statement(then_branch, environment)
+            } else if let Some(branch) = else_branch {
+                execute_statement(branch, environment)
+            } else {
+                Ok(Flow::Value(Value::Null))
+            }
+        }
+        Stmt::While { condition, body } => {
+            let mut last = Value::Null;
+            while truthy(&evaluate(condition, environment)?) {
+                match execute_statement(body, environment)? {
+                    Flow::Value(value) => last = value,
+                    Flow::Break => break,
+                    Flow::Continue => continue,
+                }
+            }
+            Ok(Flow::Value(last))
+        }
+        Stmt::Break => Ok(Flow::Break),
+        Stmt::Continue => Ok(Flow::Continue),
     }
 }
 fn evaluate(expr: &Expr, environment: &EnvironmentRef) -> Result<Value, EngineError> {

@@ -20,7 +20,7 @@ impl HtmlTokenizer {
     fn peek(&self) -> char { self.input.get(self.position).copied().unwrap_or('\0') }
     fn starts_with(&self, value: &str) -> bool {
         let chars: Vec<char> = value.chars().collect();
-        self.input.get(self.position..self.position + chars.len()).is_some_and(|slice| slice.eq_ignore_ascii_case(&chars))
+        self.input.get(self.position..self.position + chars.len()).is_some_and(|slice| slice.iter().zip(chars.iter()).all(|(left, right)| left.to_ascii_lowercase() == right.to_ascii_lowercase()))
     }
     fn consume(&mut self, count: usize) { self.position = (self.position + count).min(self.input.len()); }
     fn skip_space(&mut self) { while self.peek().is_ascii_whitespace() { self.consume(1); } }

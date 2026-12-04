@@ -28,7 +28,7 @@ The first HTML/DOM milestone includes:
 
 ## Current limitations
 
-This is not yet a standards-compliant JavaScript or HTML implementation. The HTML tree builder is an intentionally small first milestone, not the full WHATWG parsing algorithm. Table foster parenting, adoption-agency handling, template contents, namespaces/SVG/MathML, script/style raw-text tokenization, full named-character-reference tables, and browser error recovery are not implemented. The DOM is currently a native Rust API; JavaScript `document` bindings, mutable DOM host objects, events, CSS, layout, and rendering are future work. The garbage collector is not yet integrated into interpreter values.
+This is not yet a standards-compliant JavaScript or HTML implementation. The tokenizer is still incomplete: script escaped/double-escaped states, the complete WHATWG named-character-reference table, full doctype identifiers/quirks handling, and several malformed-token recovery rules remain outstanding. The tree builder is still a simplified stack algorithm: insertion modes, table foster parenting, adoption-agency handling, template contents, namespaces/SVG/MathML, and full browser error recovery are not implemented. The DOM is currently a native Rust API; JavaScript `document` bindings, mutable DOM host objects, events, CSS, layout, and rendering are future work. The garbage collector is not yet integrated into interpreter values.
 
 ## Build and test
 

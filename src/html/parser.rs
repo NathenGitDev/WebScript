@@ -63,6 +63,9 @@ impl HtmlParser {
                         HtmlToken::Text(ref text) if text.chars().all(is_html_space) => {
                             current_children(&mut stack, &mut document).push(Node::text(text.clone()));
                         }
+                        HtmlToken::Text(ref text) if matches!(stack.last().and_then(Node::tag_name), Some("title" | "style" | "script" | "noscript" | "noframes")) => {
+                            current_children(&mut stack, &mut document).push(Node::text(text.clone()));
+                        }
                         HtmlToken::Text(_) => {
                             close_through(&mut stack, "head", &mut document);
                             mode = InsertionMode::AfterHead;
@@ -76,6 +79,9 @@ impl HtmlParser {
                         }
                         HtmlToken::StartTag { ref name, ref attributes, .. } if matches!(name.as_str(), "title" | "style" | "script" | "noscript" | "noframes" | "noframes") => {
                             stack.push(Node::element(name.clone(), attributes.clone()));
+                        }
+                        HtmlToken::EndTag(ref name) if matches!(name.as_str(), "title" | "style" | "script" | "noscript" | "noframes") => {
+                            close_through(&mut stack, name, &mut document);
                         }
                         HtmlToken::EndTag(ref name) if name == "head" => {
                             close_through(&mut stack, "head", &mut document);

@@ -26,15 +26,16 @@ impl InputStream {
     pub fn len(&self) -> usize { self.chars.len() }
     pub fn is_eof(&self) -> bool { self.position >= self.chars.len() }
     pub fn peek(&self) -> Option<char> { self.chars.get(self.position).copied() }
-    pub fn peek_n(&self, offset: usize) -> Option<char> { self.chars.get(self.position + offset).copied() }\n    pub fn peek_n_from(&self, position: usize) -> Option<char> { self.chars.get(position).copied() }\n    pub fn move_to(&mut self, position: usize) { self.position = position.min(self.chars.len()); }
+    pub fn char_at(&self, position: usize) -> Option<char> { self.chars.get(position).copied() }
     pub fn starts_with_ascii_case_insensitive(&self, value: &str) -> bool {
-        let mut chars = value.chars();
-        for (offset, expected) in chars.by_ref().enumerate() {
-            let Some(actual) = self.peek_n(offset) else { return false; };
-            if !actual.eq_ignore_ascii_case(&expected) { return false; }
-        }
-        true
+        self.starts_with_ascii_case_insensitive_at(self.position, value)
     }
+    pub fn starts_with_ascii_case_insensitive_at(&self, position: usize, value: &str) -> bool {
+        value.chars().enumerate().all(|(offset, expected)| {
+            self.char_at(position + offset).is_some_and(|actual| actual.eq_ignore_ascii_case(&expected))
+        })
+    }
+    pub fn set_position(&mut self, position: usize) { self.position = position.min(self.chars.len()); }
     pub fn consume(&mut self, count: usize) { self.position = (self.position + count).min(self.chars.len()); }
     pub fn slice(&self, start: usize, end: usize) -> String {
         self.chars[start.min(self.chars.len())..end.min(self.chars.len())].iter().collect()

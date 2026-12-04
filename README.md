@@ -19,11 +19,13 @@ WebScript is an independently implemented JavaScript interpreter and browser-eng
 
 The JavaScript interpreter supports numeric, string, boolean, and null literals; Unicode alphabetic identifiers; comments; decimal and exponent-form numbers; `let` and `const`; reassignment; arithmetic, comparisons, unary operators, `if`/`else`, `while`, `break`, and `continue`.
 
-The first HTML/DOM milestone includes:
-- HTML start/end tags, attributes, text, comments, and doctypes.
-- Quoted and unquoted attribute values, duplicate-attribute suppression, and common named/numeric character references.
-- A stack-based DOM tree builder with common void elements and a small set of implied end-tag rules.
-- Document and element text content, ID/tag-name lookup, attribute access, and HTML serialization.
+The HTML parser is being developed against the [WHATWG HTML parsing algorithm](https://html.spec.whatwg.org/multipage/parsing.html). Current implemented foundations include:
+- HTML input preprocessing: CRLF/CR normalization and null replacement.
+- Start/end tags, quoted/unquoted attributes, duplicate-attribute suppression, comments, doctypes, and bogus comments.
+- Initial RCDATA/RAWTEXT/plaintext handling for common elements, including `title`, `textarea`, `style`, and `script`.
+- Numeric character references, C1 control remapping, and a deliberately small named-reference table.
+- Initial document insertion modes for implied `html`, `head`, and `body` elements, plus basic head/body processing.
+- HTML-namespace self-closing-solidus handling (ignored for non-void HTML elements).
 - A public Rust entry point: `parse_html(source)`.
 
 ## Current limitations

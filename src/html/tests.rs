@@ -87,7 +87,8 @@ fn parser_preserves_explicit_html_head_and_body() {
 fn parser_closes_paragraphs_before_block_elements() {
     let document = parse("<p>one<div>two</div>three").unwrap();
     let paragraphs = document.get_elements_by_tag_name("p");
-    assert_eq!(paragraphs.len(), 2);
+    assert_eq!(paragraphs.len(), 1);
     assert_eq!(paragraphs[0].text_content(), "one");
-    assert_eq!(paragraphs[1].text_content(), "three");
+    let body = document.get_elements_by_tag_name("body")[0];
+    assert_eq!(body.text_content(), "onetwothree");
 }

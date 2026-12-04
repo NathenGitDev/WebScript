@@ -53,7 +53,6 @@ fn duplicate_attributes_keep_the_first_value() {
     assert_eq!(document.get_elements_by_tag_name("div")[0].attribute("id"), Some("first"));
 }
 
-use super::parse;
 
 #[test]
 fn parser_inserts_missing_html_head_and_body_elements() {

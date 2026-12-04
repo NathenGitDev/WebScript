@@ -1,20 +1,90 @@
 use crate::{error::EngineError, lexer::Kind, Value};
+use super::{ast::{Expr, Stmt}, environment::{Environment, EnvironmentRef}};
 
-pub(super) fn truthy(v:&Value)->bool {
-    match v { Value::Null=>false, Value::Boolean(b)=>*b, Value::Number(n)=>*n!=0.0&&!n.is_nan(), Value::String(s)=>!s.is_empty() }
+pub(super) fn execute(statements: &[Stmt]) -> Result<Value, EngineError> {
+    let environment = Environment::new();
+    let mut last = Value::Null;
+    for statement in statements { last = execute_statement(statement, &environment)?; }
+    Ok(last)
 }
-fn number(v:&Value)->Result<f64,EngineError> {
-    if let Value::Number(n)=v {Ok(*n)} else {Err(EngineError("TypeError: expected a number".into()))}
+fn execute_statement(statement: &Stmt, environment: &EnvironmentRef) -> Result<Value, EngineError> {
+    match statement {
+        Stmt::Declaration { name, mutable, initializer } => {
+            let value = evaluate(initializer, environment)?;
+            Environment::define(environment, name.clone(), value.clone(), *mutable)?;
+            Ok(value)
+        }
+        Stmt::Expression(expr) => evaluate(expr, environment),
+        Stmt::Block(statements) => {
+            let child = Environment::child(environment.clone());
+            let mut last = Value::Null;
+            for statement in statements { last = execute_statement(statement, &child)?; }
+            Ok(last)
+        }
+    }
 }
-pub(super) fn apply(a:Value,op:Kind,b:Value)->Result<Value,EngineError> {
+fn evaluate(expr: &Expr, environment: &EnvironmentRef) -> Result<Value, EngineError> {
+    match expr {
+        Expr::Literal(value) => Ok(value.clone()),
+        Expr::Variable(name) => Environment::get(environment, name)
+            .ok_or_else(|| EngineError(format!("ReferenceError: {name} is not defined"))),
+        Expr::Assign { name, value } => {
+            let value = evaluate(value, environment)?;
+            Environment::assign(environment, name, value.clone())?;
+            Ok(value)
+        }
+        Expr::Unary { operator, right } => {
+            let value = evaluate(right, environment)?;
+            match operator {
+                Kind::Minus => match value {
+                    Value::Number(n) => Ok(Value::Number(-n)),
+                    _ => Err(EngineError("TypeError: unary '-' requires a number".into())),
+                },
+                Kind::Plus => match value {
+                    Value::Number(_) => Ok(value),
+                    _ => Err(EngineError("TypeError: unary '+' requires a number".into())),
+                },
+                Kind::Bang => Ok(Value::Boolean(!truthy(&value))),
+                _ => Err(EngineError("Unsupported unary operator".into())),
+            }
+        }
+        Expr::Binary { left, operator, right } => {
+            let left = evaluate(left, environment)?;
+            let right = evaluate(right, environment)?;
+            apply(left, operator.clone(), right)
+        }
+    }
+}
+fn truthy(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Boolean(b) => *b,
+        Value::Number(n) => *n != 0.0 && !n.is_nan(),
+        Value::String(s) => !s.is_empty(),
+    }
+}
+fn number(value: &Value) -> Result<f64, EngineError> {
+    if let Value::Number(n) = value { Ok(*n) }
+    else { Err(EngineError("TypeError: expected a number".into())) }
+}
+fn apply(a: Value, op: Kind, b: Value) -> Result<Value, EngineError> {
     use Kind::*;
     Ok(match op {
-        Plus=>match(a,b){(Value::String(x),y)=>Value::String(x+&y.to_string()),(x,Value::String(y))=>Value::String(x.to_string()+&y),(x,y)=>Value::Number(number(&x)?+number(&y)?)},
-        Minus=>Value::Number(number(&a)?-number(&b)?), Star=>Value::Number(number(&a)?*number(&b)?),
-        Slash=>Value::Number(number(&a)?/number(&b)?), Percent=>Value::Number(number(&a)?%number(&b)?),
-        EqualEqual=>Value::Boolean(a==b), BangEqual=>Value::Boolean(a!=b),
-        Less=>Value::Boolean(number(&a)?<number(&b)?), LessEqual=>Value::Boolean(number(&a)?<=number(&b)?),
-        Greater=>Value::Boolean(number(&a)?>number(&b)?), GreaterEqual=>Value::Boolean(number(&a)?>=number(&b)?),
-        _=>return Err(EngineError("Unsupported operator".into())),
+        Plus => match (a, b) {
+            (Value::String(x), y) => Value::String(x + &y.to_string()),
+            (x, Value::String(y)) => Value::String(x.to_string() + &y),
+            (x, y) => Value::Number(number(&x)? + number(&y)?),
+        },
+        Minus => Value::Number(number(&a)? - number(&b)?),
+        Star => Value::Number(number(&a)? * number(&b)?),
+        Slash => Value::Number(number(&a)? / number(&b)?),
+        Percent => Value::Number(number(&a)? % number(&b)?),
+        EqualEqual => Value::Boolean(a == b),
+        BangEqual => Value::Boolean(a != b),
+        Less => Value::Boolean(number(&a)? < number(&b)?),
+        LessEqual => Value::Boolean(number(&a)? <= number(&b)?),
+        Greater => Value::Boolean(number(&a)? > number(&b)?),
+        GreaterEqual => Value::Boolean(number(&a)? >= number(&b)?),
+        _ => return Err(EngineError("Unsupported operator".into())),
     })
 }

@@ -71,7 +71,7 @@ impl Lexer {
                     let start=self.pos-1;
                     while self.peek().is_alphanumeric()||self.peek()=='_'||self.peek()=='$'{self.next();}
                     match self.chars[start..self.pos].iter().collect::<String>().as_str(){
-                        "let"=>Kind::Let,"const"=>Kind::Const,"true"=>Kind::True,
+                        "let"=>Kind::Let,"const"=>Kind::Const,"if"=>Kind::If,"else"=>Kind::Else,"while"=>Kind::While,"break"=>Kind::Break,"continue"=>Kind::Continue,"true"=>Kind::True,
                         "false"=>Kind::False,"null"=>Kind::Null,name=>Kind::Name(name.into()),
                     }
                 }

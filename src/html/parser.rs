@@ -77,7 +77,7 @@ impl HtmlParser {
                         HtmlToken::StartTag { ref name, ref attributes, .. } if is_void_head_element(name) => {
                             current_children(&mut stack, &mut document).push(Node::element(name.clone(), attributes.clone()));
                         }
-                        HtmlToken::StartTag { ref name, ref attributes, .. } if matches!(name.as_str(), "title" | "style" | "script" | "noscript" | "noframes" | "noframes") => {
+                        HtmlToken::StartTag { ref name, ref attributes, .. } if matches!(name.as_str(), "title" | "style" | "script" | "noscript" | "noframes") => {
                             stack.push(Node::element(name.clone(), attributes.clone()));
                         }
                         HtmlToken::EndTag(ref name) if matches!(name.as_str(), "title" | "style" | "script" | "noscript" | "noframes") => {

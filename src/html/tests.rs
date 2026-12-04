@@ -52,3 +52,42 @@ fn duplicate_attributes_keep_the_first_value() {
     let document = parse("<div id='first' ID='second'></div>").unwrap();
     assert_eq!(document.get_elements_by_tag_name("div")[0].attribute("id"), Some("first"));
 }
+
+use super::parse;
+
+#[test]
+fn parser_inserts_missing_html_head_and_body_elements() {
+    let document = parse("<p>Hello</p>").unwrap();
+    let html = document.document_element().unwrap();
+    assert_eq!(html.tag_name(), Some("html"));
+    assert_eq!(html.children[0].tag_name(), Some("head"));
+    assert_eq!(html.children[1].tag_name(), Some("body"));
+    assert_eq!(document.get_elements_by_tag_name("p")[0].text_content(), "Hello");
+}
+
+#[test]
+fn parser_places_title_in_head_and_content_in_body() {
+    let document = parse("<title>Example</title><p>Body</p>").unwrap();
+    let html = document.document_element().unwrap();
+    assert_eq!(html.children[0].tag_name(), Some("head"));
+    assert_eq!(html.children[0].children[0].tag_name(), Some("title"));
+    assert_eq!(html.children[1].tag_name(), Some("body"));
+    assert_eq!(html.children[1].children[0].tag_name(), Some("p"));
+}
+
+#[test]
+fn parser_preserves_explicit_html_head_and_body() {
+    let document = parse("<html><head><title>x</title></head><body><main>y</main></body></html>").unwrap();
+    assert_eq!(document.get_elements_by_tag_name("html").len(), 1);
+    assert_eq!(document.get_elements_by_tag_name("head").len(), 1);
+    assert_eq!(document.get_elements_by_tag_name("body").len(), 1);
+}
+
+#[test]
+fn parser_closes_paragraphs_before_block_elements() {
+    let document = parse("<p>one<div>two</div>three").unwrap();
+    let paragraphs = document.get_elements_by_tag_name("p");
+    assert_eq!(paragraphs.len(), 2);
+    assert_eq!(paragraphs[0].text_content(), "one");
+    assert_eq!(paragraphs[1].text_content(), "three");
+}

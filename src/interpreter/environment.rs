@@ -1,26 +1,50 @@
-use std::collections::HashMap;
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
 use crate::{error::EngineError, Value};
 
 struct Binding { value: Value, mutable: bool }
+pub(super) type EnvironmentRef = Rc<RefCell<Environment>>;
+
 #[derive(Default)]
-pub(super) struct Environment { bindings: HashMap<String, Binding> }
+pub(super) struct Environment {
+    bindings: HashMap<String, Binding>,
+    enclosing: Option<EnvironmentRef>,
+}
+
 impl Environment {
-    pub fn define(&mut self, name: String, value: Value, mutable: bool) -> Result<(), EngineError> {
-        if self.bindings.contains_key(&name) {
+    pub fn new() -> EnvironmentRef { Rc::new(RefCell::new(Self::default())) }
+    pub fn child(parent: EnvironmentRef) -> EnvironmentRef {
+        Rc::new(RefCell::new(Self { bindings: HashMap::new(), enclosing: Some(parent) }))
+    }
+    pub fn define(env: &EnvironmentRef, name: String, value: Value, mutable: bool) -> Result<(), EngineError> {
+        let mut current = env.borrow_mut();
+        if current.bindings.contains_key(&name) {
             return Err(EngineError(format!("SyntaxError: '{name}' has already been declared")));
         }
-        self.bindings.insert(name, Binding { value, mutable });
+        current.bindings.insert(name, Binding { value, mutable });
         Ok(())
     }
-    pub fn get(&self, name: &str) -> Option<Value> { self.bindings.get(name).map(|binding| binding.value.clone()) }
-    pub fn assign(&mut self, name: &str, value: Value) -> Result<(), EngineError> {
-        let Some(binding) = self.bindings.get_mut(name) else {
-            return Err(EngineError(format!("ReferenceError: {name} is not defined")));
+    pub fn get(env: &EnvironmentRef, name: &str) -> Option<Value> {
+        let (value, parent) = {
+            let current = env.borrow();
+            (current.bindings.get(name).map(|binding| binding.value.clone()), current.enclosing.clone())
         };
-        if !binding.mutable {
-            return Err(EngineError(format!("TypeError: Assignment to constant variable '{name}'")));
+        value.or_else(|| parent.and_then(|outer| Self::get(&outer, name)))
+    }
+    pub fn assign(env: &EnvironmentRef, name: &str, value: Value) -> Result<(), EngineError> {
+        let parent = {
+            let mut current = env.borrow_mut();
+            if let Some(binding) = current.bindings.get_mut(name) {
+                if !binding.mutable {
+                    return Err(EngineError(format!("TypeError: Assignment to constant variable '{name}'")));
+                }
+                binding.value = value;
+                return Ok(());
+            }
+            current.enclosing.clone()
+        };
+        match parent {
+            Some(outer) => Self::assign(&outer, name, value),
+            None => Err(EngineError(format!("ReferenceError: {name} is not defined"))),
         }
-        binding.value = value;
-        Ok(())
     }
 }

@@ -1,69 +1,114 @@
-use crate::{error::EngineError, interpreter::{environment::Environment,evaluator::{apply,truthy}}, lexer::{Kind,Lexer,Token}, Value};
+use crate::{error::EngineError, lexer::{Kind, Lexer, Token}, Value};
+use super::ast::{Expr, Stmt};
 
-pub struct Interpreter { tokens: Vec<Token>, pos: usize, environment: Environment }
-impl Interpreter {
-    pub(crate) fn new(tokens:Vec<Token>)->Self { Self{tokens,pos:0,environment:Environment::default()} }
-    pub fn from_source(source:&str)->Result<Self,EngineError>{Ok(Self::new(Lexer::new(source).scan()?))}
-    pub fn execute(mut self)->Result<Value,EngineError>{
-        let mut last=Value::Null;
-        while self.peek()!=&Kind::Eof {
-            if self.eat(&Kind::Let) {
-                last=self.declaration(true)?;
-            } else if self.eat(&Kind::Const) {
-                last=self.declaration(false)?;
-            } else {
-                last=self.expression(0)?;
+pub(super) struct Parser { tokens: Vec<Token>, pos: usize }
+impl Parser {
+    pub fn new(tokens: Vec<Token>) -> Self { Self { tokens, pos: 0 } }
+    pub fn parse(mut self) -> Result<Vec<Stmt>, EngineError> {
+        let mut statements = Vec::new();
+        while !self.check(&Kind::Eof) { statements.push(self.statement()?); }
+        Ok(statements)
+    }
+    fn statement(&mut self) -> Result<Stmt, EngineError> {
+        if self.eat(&Kind::Let) { return self.declaration(true); }
+        if self.eat(&Kind::Const) { return self.declaration(false); }
+        if self.eat(&Kind::LeftBrace) {
+            let mut body = Vec::new();
+            while !self.check(&Kind::RightBrace) && !self.check(&Kind::Eof) {
+                body.push(self.statement()?);
             }
-            self.eat(&Kind::Semicolon);
-            if self.peek()!=&Kind::Eof && !self.can_start_statement() {
-                return self.fail("Expected ';' between statements");
-            }
+            if !self.eat(&Kind::RightBrace) { return self.fail("Expected '}' after block"); }
+            return Ok(Stmt::Block(body));
         }
-        Ok(last)
+        let expr = self.expression(0)?;
+        self.eat(&Kind::Semicolon);
+        if !self.check(&Kind::Eof) && !self.check(&Kind::RightBrace) && !self.can_start_statement() {
+            return self.fail("Expected ';' between statements");
+        }
+        Ok(Stmt::Expression(expr))
     }
-    fn declaration(&mut self, mutable:bool)->Result<Value,EngineError>{
-        let name=match self.advance(){Kind::Name(n)=>n,_=>return self.fail("Expected variable name")};
-        if !self.eat(&Kind::Equal){return self.fail("Expected '=' after variable name");}
-        let value=self.expression(0)?;
-        self.environment.define(name,value.clone(),mutable)?;
-        Ok(value)
-    }
-    fn can_start_statement(&self)->bool{
-        matches!(self.peek(),Kind::Let|Kind::Const|Kind::Name(_)|Kind::Number(_)|Kind::String(_)|Kind::True|Kind::False|Kind::Null|Kind::LeftParen|Kind::Bang|Kind::Minus|Kind::Plus)
-    }
-    fn peek(&self)->&Kind{&self.tokens[self.pos].kind}
-    fn advance(&mut self)->Kind{let k=self.tokens[self.pos].kind.clone();if k!=Kind::Eof{self.pos+=1;}k}
-    fn eat(&mut self,k:&Kind)->bool{if std::mem::discriminant(self.peek())==std::mem::discriminant(k){self.advance();true}else{false}}
-    fn fail<T>(&self,msg:&str)->Result<T,EngineError>{let t=&self.tokens[self.pos];Err(EngineError(format!("{msg} at {}:{}",t.line,t.column)))}
-    fn expression(&mut self,min_bp:u8)->Result<Value,EngineError>{
-        let token=self.advance();
-        let mut lhs=match token{
-            Kind::Number(n)=>Value::Number(n),Kind::String(s)=>Value::String(s),
-            Kind::True=>Value::Boolean(true),Kind::False=>Value::Boolean(false),Kind::Null=>Value::Null,
-            Kind::Name(name)=>{
-                if self.peek()==&Kind::Equal && min_bp==0 {
-                    self.advance();
-                    let value=self.expression(0)?;
-                    self.environment.assign(&name,value.clone())?;
-                    value
-                } else {
-                    self.environment.get(&name).ok_or_else(||EngineError(format!("ReferenceError: {name} is not defined")))?
-                }
-            },
-            Kind::Minus=>match self.expression(9)?{Value::Number(n)=>Value::Number(-n),_=>return self.fail("Unary '-' requires a number")},
-            Kind::Plus=>self.expression(9)?,Kind::Bang=>Value::Boolean(!truthy(&self.expression(9)?)),
-            Kind::LeftParen=>{let v=self.expression(0)?;if !self.eat(&Kind::RightParen){return self.fail("Expected ')'");}v},
-            _=>return self.fail("Expected expression"),
+    fn declaration(&mut self, mutable: bool) -> Result<Stmt, EngineError> {
+        let name = match self.advance() {
+            Kind::Name(name) => name,
+            _ => return self.fail("Expected variable name"),
         };
-        loop{
-            let (left_bp,right_bp)=match self.peek(){
-                Kind::EqualEqual|Kind::BangEqual=>(1,2),
-                Kind::Less|Kind::LessEqual|Kind::Greater|Kind::GreaterEqual=>(3,4),
-                Kind::Plus|Kind::Minus=>(5,6),Kind::Star|Kind::Slash|Kind::Percent=>(7,8),_=>break,
+        if !self.eat(&Kind::Equal) { return self.fail("Expected '=' after variable name"); }
+        let initializer = self.expression(0)?;
+        self.eat(&Kind::Semicolon);
+        if !self.check(&Kind::Eof) && !self.check(&Kind::RightBrace) && !self.can_start_statement() {
+            return self.fail("Expected ';' after declaration");
+        }
+        Ok(Stmt::Declaration { name, mutable, initializer })
+    }
+    fn expression(&mut self, min_bp: u8) -> Result<Expr, EngineError> {
+        let token = self.advance();
+        let mut lhs = match token {
+            Kind::Number(n) => Expr::Literal(Value::Number(n)),
+            Kind::String(s) => Expr::Literal(Value::String(s)),
+            Kind::True => Expr::Literal(Value::Boolean(true)),
+            Kind::False => Expr::Literal(Value::Boolean(false)),
+            Kind::Null => Expr::Literal(Value::Null),
+            Kind::Name(name) if self.eat(&Kind::Equal) => {
+                let value = self.expression(0)?;
+                Expr::Assign { name, value: Box::new(value) }
+            }
+            Kind::Name(name) => Expr::Variable(name),
+            operator @ (Kind::Minus | Kind::Plus | Kind::Bang) => {
+                let right = self.expression(9)?;
+                Expr::Unary { operator, right: Box::new(right) }
+            }
+            Kind::LeftParen => {
+                let expr = self.expression(0)?;
+                if !self.eat(&Kind::RightParen) { return self.fail("Expected ')'"); }
+                expr
+            }
+            _ => return self.fail("Expected expression"),
+        };
+        loop {
+            let (left_bp, right_bp) = match self.peek() {
+                Kind::EqualEqual | Kind::BangEqual => (1, 2),
+                Kind::Less | Kind::LessEqual | Kind::Greater | Kind::GreaterEqual => (3, 4),
+                Kind::Plus | Kind::Minus => (5, 6),
+                Kind::Star | Kind::Slash | Kind::Percent => (7, 8),
+                _ => break,
             };
-            if left_bp<min_bp{break;}
-            let op=self.advance();let rhs=self.expression(right_bp)?;lhs=apply(lhs,op,rhs)?;
+            if left_bp < min_bp { break; }
+            let operator = self.advance();
+            let right = self.expression(right_bp)?;
+            lhs = Expr::Binary { left: Box::new(lhs), operator, right: Box::new(right) };
         }
         Ok(lhs)
+    }
+    fn can_start_statement(&self) -> bool {
+        matches!(self.peek(), Kind::Let|Kind::Const|Kind::LeftBrace|Kind::Name(_)|Kind::Number(_)|Kind::String(_)|Kind::True|Kind::False|Kind::Null|Kind::LeftParen|Kind::Bang|Kind::Minus|Kind::Plus)
+    }
+    fn check(&self, kind: &Kind) -> bool {
+        std::mem::discriminant(self.peek()) == std::mem::discriminant(kind)
+    }
+    fn peek(&self) -> &Kind { &self.tokens[self.pos].kind }
+    fn advance(&mut self) -> Kind {
+        let kind = self.tokens[self.pos].kind.clone();
+        if kind != Kind::Eof { self.pos += 1; }
+        kind
+    }
+    fn eat(&mut self, kind: &Kind) -> bool {
+        if self.check(kind) { self.advance(); true } else { false }
+    }
+    fn fail<T>(&self, message: &str) -> Result<T, EngineError> {
+        let token = &self.tokens[self.pos];
+        Err(EngineError(format!("{message} at {}:{}", token.line, token.column)))
+    }
+}
+
+pub struct Interpreter { statements: Vec<Stmt> }
+impl Interpreter {
+    pub(crate) fn new(tokens: Vec<Token>) -> Result<Self, EngineError> {
+        Ok(Self { statements: Parser::new(tokens).parse()? })
+    }
+    pub fn from_source(source: &str) -> Result<Self, EngineError> {
+        Self::new(Lexer::new(source).scan()?)
+    }
+    pub fn execute(self) -> Result<Value, EngineError> {
+        super::evaluator::execute(&self.statements)
     }
 }
